@@ -1,7 +1,8 @@
 import { db } from '@/lib/server/db';
 import { fail, handle, isQM, json, readBody } from '@/lib/server/helpers';
 import { partsOf, type QuestionRow } from '@/lib/server/qotd';
-import { parseQuestionInput, questionColumns, todayIST } from '@/lib/server/questionInput';
+import { parseQuestionInput, todayIST } from '@/lib/server/questionInput';
+import { insertDraftQuestion } from '@/lib/server/questions';
 import { imageUrl } from '@/lib/server/images';
 
 export const dynamic = 'force-dynamic';
@@ -27,6 +28,9 @@ export const GET = handle(async () => {
     scheduledDate: q.scheduled_date ?? undefined,
     imagePath: q.image_path ?? undefined,
     imageUrl: imageUrl(q.image_path),
+    answerImagePath: q.answer_image_path ?? undefined,
+    answerImageUrl: imageUrl(q.answer_image_path),
+    contributorName: q.contributor_name ?? undefined,
     createdAt: q.created_at,
   }));
   return json({ questions });
@@ -35,24 +39,29 @@ export const GET = handle(async () => {
 export const POST = handle(async (req) => {
   if (!(await isQM())) return fail('Quizmaster access required.', 403);
 
-  const parsed = parseQuestionInput(await readBody(req));
+  const body = await readBody(req);
+  const parsed = parseQuestionInput(body);
   if ('error' in parsed) return fail(parsed.error);
   const v = parsed.value;
   if (v.scheduledDate && v.scheduledDate < todayIST()) return fail('The date cannot be in the past.');
 
-  const last = await db().from('questions').select('edition').order('edition', { ascending: false }).limit(1);
-  const nextEdition = ((last.data?.[0]?.edition as number | undefined) ?? 0) + 1;
-
-  const { error } = await db().from('questions').insert({
-    edition: nextEdition,
-    ...questionColumns(v),
-    status: 'draft',
-  });
-  if (error) {
-    if (/scheduled_date/.test(`${error.message} ${error.details ?? ''}`)) {
-      return fail('Another waiting question is already scheduled for that date.', 409);
-    }
-    throw error;
+  // Saving from the Review tab ("Edit & approve"): credit the member and close the contribution.
+  const contributionId = typeof body.contributionId === 'string' ? body.contributionId : '';
+  let contributorName: string | undefined;
+  if (contributionId) {
+    const c = await db().from('question_contributions').select('status, contributor_name').eq('id', contributionId).maybeSingle();
+    if (!c.data || c.data.status !== 'pending') return fail('This contribution has already been reviewed.', 409);
+    contributorName = c.data.contributor_name as string;
   }
-  return json({ ok: true, edition: nextEdition });
+
+  const made = await insertDraftQuestion(v, contributorName);
+  if ('error' in made) return fail(made.error, made.status);
+
+  if (contributionId) {
+    await db()
+      .from('question_contributions')
+      .update({ status: 'approved', question_id: made.id, reviewed_at: new Date().toISOString() })
+      .eq('id', contributionId);
+  }
+  return json({ ok: true, edition: made.edition });
 });

@@ -16,6 +16,7 @@ import {
   ShieldAlert,
   Flame,
   AlertCircle,
+  ClipboardPaste,
 } from 'lucide-react';
 
 interface QuestionCardProps {
@@ -25,10 +26,18 @@ interface QuestionCardProps {
 }
 
 const HINT_META: Record<HintTier, { label: string; badgeColor: string; maxPts: number }> = {
-  difficult: { label: 'Clue 1 • Toughest Hint', badgeColor: 'bg-[var(--coral)]', maxPts: 90 },
-  medium: { label: 'Clue 2 • Medium Hint', badgeColor: 'bg-[var(--yellow)]', maxPts: 70 },
-  easy: { label: 'Clue 3 • Easiest Hint', badgeColor: 'bg-[var(--teal)]', maxPts: 50 },
+  difficult: { label: 'Toughest Hint', badgeColor: 'bg-[var(--coral)]', maxPts: 90 },
+  medium: { label: 'Medium Hint', badgeColor: 'bg-[var(--yellow)]', maxPts: 70 },
+  easy: { label: 'Easiest Hint', badgeColor: 'bg-[var(--teal)]', maxPts: 50 },
 };
+
+const PASTE_REASONS = [
+  'I wrote it in my notes first',
+  'I looked it up',
+  'My keyboard or autofill pasted it',
+  'Someone told me the answer',
+  'Other',
+];
 
 export function QuestionCard({ qotd, onChange, onOpenShareModal }: QuestionCardProps) {
   const { refreshUser } = useAuth();
@@ -40,6 +49,9 @@ export function QuestionCard({ qotd, onChange, onOpenShareModal }: QuestionCardP
   const [error, setError] = useState('');
   const [confirmUnlockTier, setConfirmUnlockTier] = useState<HintTier | null>(null);
   const [showForfeitModal, setShowForfeitModal] = useState(false);
+  const [pastedFlags, setPastedFlags] = useState<boolean[]>(() => question.parts.map(() => false));
+  const [pasteModal, setPasteModal] = useState(false);
+  const [pasteReason, setPasteReason] = useState('');
 
   const unlockedTiers = Object.keys(unlockedHints) as HintTier[];
   const potentialPoints = unlockedTiers.includes('easy')
@@ -81,17 +93,21 @@ export function QuestionCard({ qotd, onChange, onOpenShareModal }: QuestionCardP
     await post('/api/qotd/hint', { tier, questionId: question.id });
   };
 
-  const handleGuessSubmit = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    if (busy || finished) return;
-    const answers = question.parts.map((_, i) => (solvedSet.has(i) ? '' : guesses[i] ?? ''));
-    if (!answers.some((a) => a.trim())) {
-      setError(multi ? 'Please answer at least one part.' : 'Answer is empty. Please enter your answer.');
-      return;
-    }
-    const state = await post('/api/qotd/submit', { questionId: question.id, guesses: answers });
+  const markPasted = (idx: number) => setPastedFlags((prev) => prev.map((f, i) => (i === idx ? true : f)));
+
+  const buildAnswers = () => question.parts.map((_, i) => (solvedSet.has(i) ? '' : guesses[i] ?? ''));
+
+  const submitAnswers = async (answers: string[], reason: string) => {
+    const flags = answers.map((a, i) => Boolean(a.trim()) && pastedFlags[i]);
+    const state = await post('/api/qotd/submit', {
+      questionId: question.id,
+      guesses: answers,
+      pasted: flags,
+      pasteReason: flags.some(Boolean) ? reason : '',
+    });
     if (!state) return;
     setGuesses(question.parts.map(() => ''));
+    setPastedFlags(question.parts.map(() => false));
     await refreshUser();
     if (state.result?.status === 'solved') {
       try {
@@ -100,6 +116,29 @@ export function QuestionCard({ qotd, onChange, onOpenShareModal }: QuestionCardP
         console.error(err);
       }
     }
+  };
+
+  const handleGuessSubmit = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (busy || finished) return;
+    const answers = buildAnswers();
+    if (!answers.some((a) => a.trim())) {
+      setError(multi ? 'Please answer at least one part.' : 'Answer is empty. Please enter your answer.');
+      return;
+    }
+    // A pasted answer gets a short "why?" first; it is marked COPY-PASTED either way.
+    if (answers.some((a, i) => a.trim() && pastedFlags[i])) {
+      setPasteReason('');
+      setPasteModal(true);
+      return;
+    }
+    await submitAnswers(answers, '');
+  };
+
+  const retypePasted = () => {
+    setGuesses((prev) => prev.map((g, i) => (pastedFlags[i] ? '' : g)));
+    setPastedFlags(question.parts.map(() => false));
+    setPasteModal(false);
   };
 
   const handleConfirmForfeit = async () => {
@@ -121,10 +160,24 @@ export function QuestionCard({ qotd, onChange, onOpenShareModal }: QuestionCardP
     </div>
   );
 
-  const explanationBlock = solution?.explanation && (
-    <div className="mt-2 pt-2 border-t-[1.5px] border-[var(--ink)] text-xs font-medium text-[var(--text-secondary)] leading-relaxed">
-      <span className="font-black text-[var(--ink)]">Explanation: </span>
-      {solution.explanation}
+  const explanationBlock = (solution?.explanation || solution?.imageUrl) && (
+    <div className="mt-2 pt-2 border-t-[1.5px] border-[var(--ink)] text-xs font-medium text-[var(--text-secondary)] leading-relaxed space-y-2">
+      {solution?.explanation && (
+        <div>
+          <span className="font-black text-[var(--ink)]">Explanation: </span>
+          {solution.explanation}
+        </div>
+      )}
+      {solution?.imageUrl && (
+        <div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={solution.imageUrl}
+            alt="Picture for the answer"
+            className="max-h-72 max-w-full object-contain rounded-lg border-[2px] border-[var(--ink)] bg-white"
+          />
+        </div>
+      )}
     </div>
   );
 
@@ -161,6 +214,10 @@ export function QuestionCard({ qotd, onChange, onOpenShareModal }: QuestionCardP
           <span>Question of the Day</span>
         </div>
         <h2 className="text-xl sm:text-2xl md:text-3xl font-extrabold leading-snug tracking-tight text-[var(--ink)]">{question.questionText}</h2>
+
+        {question.contributedBy && (
+          <p className="text-[11px] font-bold text-[var(--text-muted)]">Question contributed by {question.contributedBy}</p>
+        )}
 
         {question.imageUrl && (
           <div>
@@ -277,7 +334,15 @@ export function QuestionCard({ qotd, onChange, onOpenShareModal }: QuestionCardP
                     onChange={(e) => {
                       const v = e.target.value;
                       setGuesses((prev) => prev.map((g, idx) => (idx === p.i ? v : g)));
+                      // Clearing the box and typing again counts as typed.
+                      if (!v.trim()) setPastedFlags((prev) => prev.map((f, idx) => (idx === p.i ? false : f)));
                       if (error) setError('');
+                    }}
+                    onPaste={(e) => {
+                      if ((e.clipboardData?.getData('text') ?? '').trim().length >= 3) markPasted(p.i);
+                    }}
+                    onDrop={(e) => {
+                      if ((e.dataTransfer?.getData('text') ?? '').trim().length >= 3) markPasted(p.i);
                     }}
                     placeholder={multi ? `Your answer for ${p.label}...` : 'Type your answer...'}
                     maxLength={300}
@@ -305,7 +370,7 @@ export function QuestionCard({ qotd, onChange, onOpenShareModal }: QuestionCardP
 
             {wrongAttempts.length > 0 && (
               <div className="text-[11px] font-semibold text-[var(--text-secondary)]">
-                Tried so far: {wrongAttempts.map((a) => `"${a.guess}"`).join(', ')}
+                Tried so far: {wrongAttempts.map((a) => `"${a.guess}"${a.pasted ? ' (pasted)' : ''}`).join(', ')}
               </div>
             )}
 
@@ -323,6 +388,13 @@ export function QuestionCard({ qotd, onChange, onOpenShareModal }: QuestionCardP
 
         {finished && error && (
           <div className="p-3 rounded-xl border-[2px] border-[var(--ink)] bg-[var(--red)]/20 text-xs font-bold text-[var(--ink)]">{error}</div>
+        )}
+
+        {attempts.some((a) => a.pasted) && (
+          <div className="inline-flex items-center gap-1.5 text-[11px] font-black px-2.5 py-1 rounded-full border-[1.5px] border-[var(--ink)] bg-[var(--coral)] text-[#1b1712]">
+            <ClipboardPaste className="w-3.5 h-3.5" />
+            COPY-PASTED: one of your answers was pasted instead of typed
+          </div>
         )}
 
         {/* Solved */}
@@ -416,6 +488,42 @@ export function QuestionCard({ qotd, onChange, onOpenShareModal }: QuestionCardP
             <div className="flex items-center justify-end gap-2.5 pt-2">
               <button onClick={() => setShowForfeitModal(false)} className="btn-neo btn-neo-secondary text-xs">Keep Trying</button>
               <button onClick={handleConfirmForfeit} className="btn-neo btn-neo-primary text-xs">Reveal Answer</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Copy-paste check */}
+      {pasteModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fadeIn">
+          <div role="dialog" aria-modal="true" className="card-neo w-full max-w-md p-6 bg-[var(--bg-secondary)] space-y-4">
+            <div className="flex items-center gap-2 text-[var(--red)]">
+              <ClipboardPaste className="w-6 h-6 stroke-[2.5]" />
+              <h3 className="text-lg font-extrabold text-[var(--ink)]">Why did you copy-paste?</h3>
+            </div>
+            <p className="text-xs sm:text-sm font-medium text-[var(--text-secondary)] leading-relaxed">
+              Your answer looks pasted instead of typed. Quiz Club is about working things out yourself, so a pasted answer is marked{' '}
+              <strong className="text-[var(--ink)]">COPY-PASTED</strong> on your submission, and the Quizmaster can see it. Tell us why:
+            </p>
+            <div className="space-y-2">
+              {PASTE_REASONS.map((r) => (
+                <label key={r} className="flex items-center gap-2 text-xs font-bold text-[var(--ink)] cursor-pointer">
+                  <input type="radio" name="paste-reason" checked={pasteReason === r} onChange={() => setPasteReason(r)} />
+                  <span>{r}</span>
+                </label>
+              ))}
+            </div>
+            <div className="flex items-center justify-end gap-2.5 pt-2 flex-wrap">
+              <button onClick={retypePasted} className="btn-neo btn-neo-secondary text-xs">I&apos;ll type it myself</button>
+              <button
+                onClick={() => {
+                  setPasteModal(false);
+                  submitAnswers(buildAnswers(), pasteReason);
+                }}
+                className="btn-neo btn-neo-primary text-xs"
+              >
+                Submit anyway
+              </button>
             </div>
           </div>
         </div>

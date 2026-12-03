@@ -36,6 +36,8 @@ export interface Question {
   parts: { label: string }[];
   /** Optional picture shown with the question. */
   imageUrl?: string;
+  /** set when a member contributed the question */
+  contributedBy?: string;
 }
 
 /** One answer of a question, as seen by the quizmaster. */
@@ -62,6 +64,10 @@ export interface QMQuestion {
   /** file name in the question-images bucket, and its public address */
   imagePath?: string;
   imageUrl?: string;
+  /** picture shown with the answer once a member has finished */
+  answerImagePath?: string;
+  answerImageUrl?: string;
+  contributorName?: string;
   createdAt: string;
 }
 
@@ -75,6 +81,8 @@ export interface QotdAttempt {
   isCorrect: boolean;
   forfeited: boolean;
   feedback: string;
+  /** this answer was pasted rather than typed */
+  pasted?: boolean;
 }
 
 export interface QotdResult {
@@ -95,7 +103,7 @@ export interface QotdState {
   solvedParts: number[];
   /** set once the user has finished (solved, ran out of attempts, or forfeited) */
   result: QotdResult | null;
-  solution: { answers: { label: string; answer: string }[]; explanation?: string } | null;
+  solution: { answers: { label: string; answer: string }[]; explanation?: string; imageUrl?: string } | null;
   streak: StreakInfo | null;
 }
 
@@ -197,5 +205,38 @@ export interface Submission {
   attemptNo: number;
   hintsUsed: HintTier[];
   pointsAwarded: number;
+  /** the answer was pasted, and the reason the member gave (if any) */
+  pasted: boolean;
+  pasteReason?: string;
   timestamp: string;
+}
+
+/** A question a member sent in, as the quizmaster sees it. */
+export interface QMContribution {
+  id: string;
+  contributorName: string;
+  contributorUid: string;
+  title: string;
+  questionText: string;
+  hints: { difficult?: string; medium?: string; easy?: string };
+  parts: QMPart[];
+  explanation?: string;
+  imageUrl?: string;
+  answerImageUrl?: string;
+  imagePath?: string;
+  answerImagePath?: string;
+  status: 'pending' | 'approved' | 'rejected';
+  qmNote?: string;
+  createdAt: string;
+  reviewedAt?: string;
+}
+
+/** A member's own contribution, with the quizmaster's decision. */
+export interface MyContribution {
+  id: string;
+  title: string;
+  status: 'pending' | 'approved' | 'rejected';
+  qmNote?: string;
+  createdAt: string;
+  reviewedAt?: string;
 }

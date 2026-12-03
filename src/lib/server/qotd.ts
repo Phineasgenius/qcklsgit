@@ -27,6 +27,8 @@ export interface QuestionRow {
   published_at: string | null;
   scheduled_date?: string | null;
   image_path?: string | null;
+  answer_image_path?: string | null;
+  contributor_name?: string | null;
   created_at: string;
 }
 
@@ -47,6 +49,7 @@ interface AttemptRow {
   match_feedback: string | null;
   hints_unlocked: HintTier[] | null;
   part_results: PartResult[] | null;
+  pasted: boolean | null;
 }
 
 export const TIERS: HintTier[] = ['difficult', 'medium', 'easy'];
@@ -152,6 +155,7 @@ export async function buildState(userId: string | null): Promise<QotdState> {
       availableHints: TIERS.filter((t) => hintText(q, t) !== null),
       parts: parts.map((p) => ({ label: p.label })),
       imageUrl: imageUrl(q.image_path),
+      contributedBy: q.contributor_name ?? undefined,
     },
     maxAttempts: max,
   };
@@ -176,6 +180,7 @@ export async function buildState(userId: string | null): Promise<QotdState> {
     isCorrect: r.is_correct,
     forfeited: r.is_forfeit,
     feedback: r.match_feedback ?? '',
+    pasted: Boolean(r.pasted),
   }));
   state.solvedParts = solvedIndexes(rows, parts.length);
 
@@ -195,6 +200,7 @@ export async function buildState(userId: string | null): Promise<QotdState> {
     state.solution = {
       answers: parts.map((p) => ({ label: p.label, answer: p.answer })),
       explanation: (q.explanation ?? q.funda) || undefined,
+      imageUrl: imageUrl(q.answer_image_path),
     };
   }
 

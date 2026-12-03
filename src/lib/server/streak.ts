@@ -14,7 +14,8 @@ function shiftDay(day: string, delta: number): string {
 }
 
 /**
- * Streak = consecutive IST days on which the member answered correctly.
+ * Streak = consecutive IST days on which the member attempted the question (right or wrong;
+ * revealing the answer without trying does not count). The timestamps passed in are those attempts.
  * A day covered by a streak freeze keeps the chain alive but does not add to the count.
  * The current streak stays alive through today, so it only drops to 0 once a full day was missed.
  */

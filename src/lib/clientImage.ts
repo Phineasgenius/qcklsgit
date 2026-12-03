@@ -42,12 +42,12 @@ export async function prepareImage(file: File): Promise<File> {
   return new File([blob], 'question.jpg', { type: 'image/jpeg' });
 }
 
-export async function uploadQuestionImage(file: File): Promise<{ path: string; url: string }> {
+export async function uploadQuestionImage(file: File, endpoint = '/api/qm/images'): Promise<{ path: string; url: string }> {
   const prepared = await prepareImage(file);
   const fd = new FormData();
   fd.append('file', prepared);
 
-  const res = await fetch('/api/qm/images', { method: 'POST', body: fd });
+  const res = await fetch(endpoint, { method: 'POST', body: fd });
   let data: { path?: string; url?: string; error?: string } = {};
   try {
     data = await res.json();

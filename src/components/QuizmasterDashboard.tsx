@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { HintTier, QMQuestion, QMUser, Submission } from '@/types';
+import { HintTier, QMContribution, QMQuestion, QMUser, Submission } from '@/types';
 import { apiFetch } from '@/lib/api';
 import { 
   ShieldCheck, 
@@ -17,7 +17,8 @@ import {
   Lightbulb,
   CalendarDays,
   Pencil,
-  Image as ImageIcon
+  Image as ImageIcon,
+  Inbox
 } from 'lucide-react';
 import { uploadQuestionImage } from '@/lib/clientImage';
 
@@ -63,7 +64,7 @@ export function QuizmasterDashboard({
   const [submissions, setSubmissions] = useState<Submission[]>([]);
   const [loading, setLoading] = useState(false);
   const [pageError, setPageError] = useState('');
-  const [activeTab, setActiveTab] = useState<'manage' | 'new' | 'users' | 'submissions'>('manage');
+  const [activeTab, setActiveTab] = useState<'manage' | 'new' | 'users' | 'submissions' | 'review'>('manage');
   const [search, setSearch] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
   const [scheduledDate, setScheduledDate] = useState('');
@@ -71,7 +72,7 @@ export function QuizmasterDashboard({
   // Form State
   const [title, setTitle] = useState('');
   const [questionText, setQuestionText] = useState('');
-  const [hintCount, setHintCount] = useState<1 | 2 | 3>(3);
+  const [hintOn, setHintOn] = useState<Record<HintTier, boolean>>({ difficult: true, medium: true, easy: true });
   const [hintDifficult, setHintDifficult] = useState('');
   const [hintMedium, setHintMedium] = useState('');
   const [hintEasy, setHintEasy] = useState('');
@@ -83,6 +84,12 @@ export function QuizmasterDashboard({
   const [imagePath, setImagePath] = useState('');
   const [imageUrl, setImageUrl] = useState('');
   const [uploadingImage, setUploadingImage] = useState(false);
+  const [hasAnswerImage, setHasAnswerImage] = useState(false);
+  const [answerImagePath, setAnswerImagePath] = useState('');
+  const [answerImageUrl, setAnswerImageUrl] = useState('');
+  const [uploadingAnswerImage, setUploadingAnswerImage] = useState(false);
+  const [fromContributionId, setFromContributionId] = useState<string | null>(null);
+  const [contribs, setContribs] = useState<QMContribution[]>([]);
   const [formMsg, setFormMsg] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -91,15 +98,17 @@ export function QuizmasterDashboard({
   const loadAll = async () => {
     setLoading(true);
     setPageError('');
-    const [q, u, s] = await Promise.all([
+    const [q, u, s, c] = await Promise.all([
       apiFetch<{ questions?: QMQuestion[] }>('/api/qm/questions'),
       apiFetch<{ users?: QMUser[] }>('/api/qm/users'),
       apiFetch<{ submissions?: Submission[] }>('/api/qm/submissions'),
+      apiFetch<{ contributions?: QMContribution[] }>('/api/qm/contributions'),
     ]);
     if (q.ok) setQuestions(q.data.questions ?? []);
     if (u.ok) setUsers(u.data.users ?? []);
     if (s.ok) setSubmissions(s.data.submissions ?? []);
-    const firstErr = [q, u, s].find(r => !r.ok);
+    if (c.ok) setContribs(c.data.contributions ?? []);
+    const firstErr = [q, u, s, c].find(r => !r.ok);
     if (firstErr) setPageError(firstErr.data.error ?? 'Could not load data.');
     setLoading(false);
   };
@@ -111,7 +120,7 @@ export function QuizmasterDashboard({
     }
   }, [isOpen]);
 
-  const switchTab = (t: 'manage' | 'new' | 'users' | 'submissions') => {
+  const switchTab = (t: 'manage' | 'new' | 'users' | 'submissions' | 'review') => {
     setSearch('');
     setActiveTab(t);
   };
@@ -124,7 +133,7 @@ export function QuizmasterDashboard({
   const resetForm = () => {
     setTitle('');
     setQuestionText('');
-    setHintCount(3);
+    setHintOn({ difficult: true, medium: true, easy: true });
     setHintDifficult('');
     setHintMedium('');
     setHintEasy('');
@@ -136,6 +145,10 @@ export function QuizmasterDashboard({
     setHasImage(false);
     setImagePath('');
     setImageUrl('');
+    setHasAnswerImage(false);
+    setAnswerImagePath('');
+    setAnswerImageUrl('');
+    setFromContributionId(null);
     setFormMsg('');
   };
 
@@ -147,7 +160,8 @@ export function QuizmasterDashboard({
     setEditingId(q.id);
     setTitle(q.title);
     setQuestionText(q.questionText);
-    setHintCount(q.hints.easy ? 3 : q.hints.medium ? 2 : 1);
+    setHintOn({ difficult: Boolean(q.hints.difficult), medium: Boolean(q.hints.medium), easy: Boolean(q.hints.easy) });
+    setFromContributionId(null);
     setHintDifficult(q.hints.difficult ?? '');
     setHintMedium(q.hints.medium ?? '');
     setHintEasy(q.hints.easy ?? '');
@@ -158,8 +172,55 @@ export function QuizmasterDashboard({
     setHasImage(Boolean(q.imagePath));
     setImagePath(q.imagePath ?? '');
     setImageUrl(q.imageUrl ?? '');
+    setHasAnswerImage(Boolean(q.answerImagePath));
+    setAnswerImagePath(q.answerImagePath ?? '');
+    setAnswerImageUrl(q.answerImageUrl ?? '');
     setFormMsg('');
     setActiveTab('new');
+  };
+
+  // Load a member's contribution into the form so the Quizmaster can change it before approving.
+  const startFromContribution = (c: QMContribution) => {
+    const next = emptyParts();
+    c.parts.slice(0, 5).forEach((p, i) => {
+      next[i] = { label: p.label, answer: p.answer, alternatives: p.alternatives.join('\n') };
+    });
+    setEditingId(null);
+    setFromContributionId(c.id);
+    setTitle(c.title);
+    setQuestionText(c.questionText);
+    setHintOn({ difficult: Boolean(c.hints.difficult), medium: Boolean(c.hints.medium), easy: Boolean(c.hints.easy) });
+    setHintDifficult(c.hints.difficult ?? '');
+    setHintMedium(c.hints.medium ?? '');
+    setHintEasy(c.hints.easy ?? '');
+    setParts(next);
+    setPartCount(Math.max(1, Math.min(5, c.parts.length)));
+    setExplanation(c.explanation ?? '');
+    setScheduledDate('');
+    setHasImage(Boolean(c.imagePath));
+    setImagePath(c.imagePath ?? '');
+    setImageUrl(c.imageUrl ?? '');
+    setHasAnswerImage(Boolean(c.answerImagePath));
+    setAnswerImagePath(c.answerImagePath ?? '');
+    setAnswerImageUrl(c.answerImageUrl ?? '');
+    setFormMsg('');
+    setActiveTab('new');
+  };
+
+  const handleAnswerImagePick = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setFormMsg('');
+    setUploadingAnswerImage(true);
+    try {
+      const r = await uploadQuestionImage(file);
+      setAnswerImagePath(r.path);
+      setAnswerImageUrl(r.url);
+    } catch (err) {
+      setFormMsg(err instanceof Error ? err.message : 'Could not upload the image.');
+    }
+    setUploadingAnswerImage(false);
   };
 
   const handleImagePick = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -184,12 +245,19 @@ export function QuizmasterDashboard({
 
     if (!title.trim()) return setFormMsg('Question title is empty. Please enter a title.');
     if (!questionText.trim()) return setFormMsg('Question text is empty. Please enter the question prompt.');
-    if (!hintDifficult.trim()) return setFormMsg('Hint 1 is empty. Please provide at least the first clue.');
-    if (hintCount >= 2 && !hintMedium.trim()) return setFormMsg('Hint 2 is empty. Please provide the medium clue.');
-    if (hintCount === 3 && !hintEasy.trim()) return setFormMsg('Hint 3 is empty. Please provide the easiest clue.');
+    const tierText: Record<HintTier, string> = { difficult: hintDifficult, medium: hintMedium, easy: hintEasy };
+    const chosen = (['difficult', 'medium', 'easy'] as const).filter((t) => hintOn[t]);
+    if (chosen.length === 0) return setFormMsg('Please choose at least one hint.');
+    for (const t of chosen) {
+      if (!tierText[t].trim()) {
+        return setFormMsg(`The ${t === 'difficult' ? 'toughest' : t === 'medium' ? 'medium' : 'easiest'} hint is empty. Fill it in or untick it.`);
+      }
+    }
 
     if (uploadingImage) return setFormMsg('Please wait for the image upload to finish.');
     if (hasImage && !imagePath) return setFormMsg('Please upload the image, or choose "No" for the image question.');
+    if (uploadingAnswerImage) return setFormMsg('Please wait for the answer image upload to finish.');
+    if (hasAnswerImage && !answerImagePath) return setFormMsg('Please upload the answer image, or choose "No" for the answer image.');
 
     const active = parts.slice(0, partCount);
     for (let i = 0; i < active.length; i++) {
@@ -204,9 +272,9 @@ export function QuizmasterDashboard({
       body: {
         title,
         questionText,
-        hintDifficult,
-        hintMedium: hintCount >= 2 ? hintMedium : '',
-        hintEasy: hintCount === 3 ? hintEasy : '',
+        hintDifficult: hintOn.difficult ? hintDifficult : '',
+        hintMedium: hintOn.medium ? hintMedium : '',
+        hintEasy: hintOn.easy ? hintEasy : '',
         parts: active.map((p, i) => ({
           label: partCount > 1 ? p.label.trim() || DEFAULT_LABELS[i] : '',
           answer: p.answer,
@@ -215,6 +283,8 @@ export function QuizmasterDashboard({
         explanation,
         scheduledDate,
         imagePath: hasImage ? imagePath : '',
+        answerImagePath: hasAnswerImage ? answerImagePath : '',
+        contributionId: fromContributionId ?? undefined,
       },
     });
     setSaving(false);
@@ -269,6 +339,30 @@ export function QuizmasterDashboard({
     const res = await apiFetch(`/api/qm/submissions/${sub.id}`, { method: 'PATCH', body: { isCorrect: next } });
     setBusyId(null);
     if (!res.ok) return setPageError(res.data.error ?? 'Could not update the submission.');
+    setPageError('');
+    await loadAll();
+  };
+
+  const pendingContribs = contribs.filter((c) => c.status === 'pending');
+  const decidedContribs = contribs.filter((c) => c.status !== 'pending').slice(0, 20);
+
+  const handleApproveContribution = async (c: QMContribution) => {
+    if (!confirm(`Move "${c.title}" by ${c.contributorName} to the Repository as a waiting question?`)) return;
+    setBusyId(c.id);
+    const res = await apiFetch(`/api/qm/contributions/${c.id}`, { method: 'PATCH', body: { action: 'approve' } });
+    setBusyId(null);
+    if (!res.ok) return setPageError(res.data.error ?? 'Could not approve the question.');
+    setPageError('');
+    await loadAll();
+  };
+
+  const handleRejectContribution = async (c: QMContribution) => {
+    const note = prompt(`Why are you declining "${c.title}"? ${c.contributorName} will see this note.`, '');
+    if (note === null) return;
+    setBusyId(c.id);
+    const res = await apiFetch(`/api/qm/contributions/${c.id}`, { method: 'PATCH', body: { action: 'reject', note } });
+    setBusyId(null);
+    if (!res.ok) return setPageError(res.data.error ?? 'Could not decline the question.');
     setPageError('');
     await loadAll();
   };
@@ -382,6 +476,15 @@ export function QuizmasterDashboard({
             <History className="w-3.5 h-3.5" />
             <span>Submissions ({submissions.length})</span>
           </button>
+          <button
+            onClick={() => switchTab('review')}
+            className={`btn-neo !py-1 !px-3 text-xs ${
+              activeTab === 'review' ? 'btn-neo-yellow' : 'btn-neo-secondary'
+            }`}
+          >
+            <Inbox className="w-3.5 h-3.5" />
+            <span>Review ({pendingContribs.length})</span>
+          </button>
         </div>
 
         {(pageError || loading) && (
@@ -433,6 +536,11 @@ export function QuizmasterDashboard({
                           <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-[var(--paper-deep)] text-[var(--ink)] border-[1.5px] border-[var(--ink)] inline-flex items-center gap-1">
                             <ImageIcon className="w-3 h-3" />
                             Image
+                          </span>
+                        )}
+                        {q.contributorName && (
+                          <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-[var(--paper-deep)] text-[var(--ink)] border-[1.5px] border-[var(--ink)]">
+                            By {q.contributorName}
                           </span>
                         )}
                       </div>
@@ -503,6 +611,12 @@ export function QuizmasterDashboard({
                 Editing an existing question. Changes apply immediately, including if it is live right now.
               </div>
             )}
+            {fromContributionId && (
+              <div className="p-3 rounded-xl border-[2px] border-[var(--ink)] bg-[var(--lilac)]/30 text-xs font-bold text-[var(--ink)]">
+                Reviewing a question contributed by {contribs.find((c) => c.id === fromContributionId)?.contributorName ?? 'a member'}. Saving adds it to the Repository
+                as a waiting question and credits them.
+              </div>
+            )}
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-1">
@@ -520,19 +634,23 @@ export function QuizmasterDashboard({
 
               <div className="space-y-1">
                 <label className="text-xs font-black uppercase text-[var(--text-secondary)]">
-                  Number of Hints (1 - 3 chosen by Quizmaster)
+                  Which hints will you give? (any mix, at least one)
                 </label>
                 <div className="flex gap-2">
-                  {([1, 2, 3] as const).map(n => (
+                  {([
+                    { tier: 'difficult', label: 'Toughest', pts: 90 },
+                    { tier: 'medium', label: 'Medium', pts: 70 },
+                    { tier: 'easy', label: 'Easiest', pts: 50 },
+                  ] as const).map((h) => (
                     <button
                       type="button"
-                      key={n}
-                      onClick={() => setHintCount(n)}
+                      key={h.tier}
+                      onClick={() => setHintOn((prev) => ({ ...prev, [h.tier]: !prev[h.tier] }))}
                       className={`flex-1 py-1.5 rounded-xl border-[2px] border-[var(--ink)] text-xs font-black transition-all ${
-                        hintCount === n ? 'bg-[var(--yellow)] text-[#1b1712] shadow-[2px_2px_0_var(--ink)]' : 'bg-[var(--paper)] text-[var(--text-secondary)]'
+                        hintOn[h.tier] ? 'bg-[var(--yellow)] text-[#1b1712] shadow-[2px_2px_0_var(--ink)]' : 'bg-[var(--paper)] text-[var(--text-secondary)]'
                       }`}
                     >
-                      {n} {n === 1 ? 'Hint' : 'Hints'}
+                      {h.label} ({h.pts}★)
                     </button>
                   ))}
                 </div>
@@ -605,9 +723,10 @@ export function QuizmasterDashboard({
             </div>
 
             {/* Hint Tier 1 */}
+            {hintOn.difficult && (
             <div className="space-y-1">
               <label className="text-xs font-black uppercase text-[var(--coral)]">
-                Hint 1 • Toughest Hint (Caps score at 90★)
+                Toughest hint (caps the score at 90★)
               </label>
               <input
                 type="text"
@@ -617,12 +736,13 @@ export function QuizmasterDashboard({
                 className="w-full px-3 py-2 rounded-xl border-[2px] border-[var(--ink)] bg-[var(--paper)] text-xs font-medium placeholder:text-[var(--text-muted)]"
               />
             </div>
+            )}
 
             {/* Hint Tier 2 */}
-            {hintCount >= 2 && (
+            {hintOn.medium && (
               <div className="space-y-1">
                 <label className="text-xs font-black uppercase text-[var(--yellow)]">
-                  Hint 2 • Medium Hint (Caps score at 70★)
+                  Medium hint (caps the score at 70★)
                 </label>
                 <input
                   type="text"
@@ -635,10 +755,10 @@ export function QuizmasterDashboard({
             )}
 
             {/* Hint Tier 3 */}
-            {hintCount === 3 && (
+            {hintOn.easy && (
               <div className="space-y-1">
                 <label className="text-xs font-black uppercase text-[var(--teal)]">
-                  Hint 3 • Easiest Hint (Caps score at 50★)
+                  Easiest hint (caps the score at 50★)
                 </label>
                 <input
                   type="text"
@@ -735,6 +855,58 @@ export function QuizmasterDashboard({
               />
             </div>
 
+            {/* Optional picture for the answer (shown after a member finishes) */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-3 flex-wrap">
+                <label className="text-xs font-black uppercase text-[var(--text-secondary)]">
+                  Does the answer have an image?
+                </label>
+                <div className="flex gap-1.5">
+                  {[false, true].map((v) => (
+                    <button
+                      type="button"
+                      key={String(v)}
+                      onClick={() => setHasAnswerImage(v)}
+                      className={`px-3.5 py-1.5 rounded-xl border-[2px] border-[var(--ink)] text-xs font-black transition-all ${
+                        hasAnswerImage === v ? 'bg-[var(--yellow)] text-[#1b1712] shadow-[2px_2px_0_var(--ink)]' : 'bg-[var(--paper)] text-[var(--text-secondary)]'
+                      }`}
+                    >
+                      {v ? 'Yes' : 'No'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {hasAnswerImage && (
+                <div className="p-3 rounded-xl border-[2px] border-[var(--ink)] bg-[var(--bg-secondary)] space-y-2.5">
+                  {answerImageUrl && (
+                    <div>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={answerImageUrl}
+                        alt="Answer picture preview"
+                        className="max-h-52 max-w-full object-contain rounded-lg border-[2px] border-[var(--ink)] bg-white"
+                      />
+                    </div>
+                  )}
+                  <label className="btn-neo btn-neo-secondary text-xs !py-1.5 !px-3 inline-flex items-center gap-1.5 cursor-pointer">
+                    <ImageIcon className="w-3.5 h-3.5" />
+                    <span>{uploadingAnswerImage ? 'Uploading…' : answerImageUrl ? 'Replace image' : 'Choose image'}</span>
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      className="hidden"
+                      disabled={uploadingAnswerImage}
+                      onChange={handleAnswerImagePick}
+                    />
+                  </label>
+                  <p className="text-[11px] font-medium text-[var(--text-muted)]">
+                    Members only see this after they finish the question, next to the answer and explanation.
+                  </p>
+                </div>
+              )}
+            </div>
+
             <div className="space-y-1">
               <label className="text-xs font-black uppercase text-[var(--text-secondary)]">
                 Goes live on (optional)
@@ -762,6 +934,108 @@ export function QuizmasterDashboard({
               </button>
             </div>
           </form>
+        )}
+
+        {/* Tab 5: Review member contributions */}
+        {activeTab === 'review' && (
+          <div className="space-y-4">
+            <p className="text-xs font-semibold text-[var(--text-secondary)] leading-relaxed">
+              Questions sent in by members. <strong>Approve</strong> adds it to the Repository as a waiting question and credits the member.
+              <strong> Edit &amp; approve</strong> opens it in the form so you can change it first. <strong>Decline</strong> sends your note back to the member.
+            </p>
+
+            {pendingContribs.length === 0 ? (
+              <div className="p-8 text-center text-xs font-bold text-[var(--text-muted)] rounded-xl border-[2px] border-[var(--ink)] bg-[var(--paper)]">
+                Nothing is waiting for review.
+              </div>
+            ) : (
+              pendingContribs.map((c) => (
+                <div key={c.id} className="p-4 rounded-xl border-[2px] border-[var(--ink)] bg-[var(--paper)] shadow-[2px_2px_0_var(--ink)] space-y-3 text-xs">
+                  <div>
+                    <div className="font-black text-sm text-[var(--ink)]">{c.title}</div>
+                    <div className="font-mono text-[11px] text-[var(--text-secondary)]">
+                      by {c.contributorName} ({c.contributorUid}) • {new Date(c.createdAt).toLocaleString([], { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                    </div>
+                  </div>
+
+                  <p className="whitespace-pre-wrap font-medium text-[var(--ink)]">{c.questionText}</p>
+
+                  {c.imageUrl && (
+                    <div>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={c.imageUrl} alt="Question picture" className="max-h-48 max-w-full object-contain rounded-lg border-[2px] border-[var(--ink)] bg-white" />
+                    </div>
+                  )}
+
+                  <div className="space-y-1 text-[var(--ink)]">
+                    {(['difficult', 'medium', 'easy'] as const)
+                      .filter((t) => c.hints[t])
+                      .map((t) => (
+                        <div key={t}>
+                          <span className="font-black uppercase text-[10px]">{t === 'difficult' ? 'Toughest' : t === 'medium' ? 'Medium' : 'Easiest'} hint: </span>
+                          {c.hints[t]}
+                        </div>
+                      ))}
+                  </div>
+
+                  <div className="space-y-1 text-[var(--ink)]">
+                    {c.parts.map((p, i) => (
+                      <div key={i}>
+                        <span className="font-black">{p.label ? `${p.label}: ` : 'Answer: '}</span>
+                        {p.answer}
+                        {p.alternatives.length > 0 && <span className="text-[var(--text-secondary)]"> (also: {p.alternatives.join(', ')})</span>}
+                      </div>
+                    ))}
+                  </div>
+
+                  {c.explanation && (
+                    <div className="text-[var(--text-secondary)]">
+                      <span className="font-black text-[var(--ink)]">Explanation: </span>
+                      {c.explanation}
+                    </div>
+                  )}
+
+                  {c.answerImageUrl && (
+                    <div>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={c.answerImageUrl} alt="Answer picture" className="max-h-48 max-w-full object-contain rounded-lg border-[2px] border-[var(--ink)] bg-white" />
+                    </div>
+                  )}
+
+                  <div className="flex items-center justify-end gap-2 flex-wrap pt-1">
+                    <button onClick={() => handleRejectContribution(c)} disabled={busyId === c.id} className="btn-neo btn-neo-secondary !py-1.5 !px-3 text-xs text-[var(--red)]">
+                      <X className="w-3.5 h-3.5" />
+                      <span>Decline</span>
+                    </button>
+                    <button onClick={() => startFromContribution(c)} disabled={busyId === c.id} className="btn-neo btn-neo-secondary !py-1.5 !px-3 text-xs">
+                      <Pencil className="w-3.5 h-3.5" />
+                      <span>Edit &amp; approve</span>
+                    </button>
+                    <button onClick={() => handleApproveContribution(c)} disabled={busyId === c.id} className="btn-neo btn-neo-primary !py-1.5 !px-3 text-xs">
+                      <Check className="w-3.5 h-3.5" />
+                      <span>{busyId === c.id ? 'Saving…' : 'Approve → Repository'}</span>
+                    </button>
+                  </div>
+                </div>
+              ))
+            )}
+
+            {decidedContribs.length > 0 && (
+              <div className="pt-3 border-t-[2px] border-[var(--ink)] space-y-1.5">
+                <div className="text-[11px] font-black uppercase tracking-wider text-[var(--text-secondary)]">Recent decisions</div>
+                {decidedContribs.map((c) => (
+                  <div key={c.id} className="text-xs font-semibold text-[var(--ink)] flex flex-wrap items-center gap-x-2">
+                    <span className={`text-[10px] font-black px-2 py-0.5 rounded-full border border-[var(--ink)] ${c.status === 'approved' ? 'bg-[var(--teal)]' : 'bg-[var(--red)] text-white'}`}>
+                      {c.status === 'approved' ? 'APPROVED' : 'DECLINED'}
+                    </span>
+                    <span>{c.title}</span>
+                    <span className="font-mono text-[var(--text-secondary)]">by {c.contributorName}</span>
+                    {c.qmNote && <span className="text-[var(--text-secondary)]">• {c.qmNote}</span>}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         )}
 
         {/* Tab 3: Manage Users (Admin Delete Feature) */}
@@ -868,6 +1142,14 @@ export function QuizmasterDashboard({
                         {sub.overridden && (
                           <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-[var(--lilac)] border border-[var(--ink)]">
                             EDITED BY QM
+                          </span>
+                        )}
+                        {sub.pasted && (
+                          <span
+                            className="text-[10px] font-black px-2 py-0.5 rounded-full bg-[var(--coral)] text-[#1b1712] border border-[var(--ink)]"
+                            title={sub.pasteReason ? `Reason given: ${sub.pasteReason}` : 'The member pasted this answer instead of typing it'}
+                          >
+                            COPY-PASTED{sub.pasteReason ? ` • ${sub.pasteReason}` : ''}
                           </span>
                         )}
                       </div>

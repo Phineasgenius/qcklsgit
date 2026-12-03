@@ -106,7 +106,18 @@ export function HowToPlayModal({ isOpen, onClose }: HowToPlayModalProps) {
             </h4>
             <p className="text-xs text-[var(--ink)]">
               Coins are separate from points. You earn the same number of coins as the points from each answer, <strong>+5</strong> for showing up each day, and bonuses at streaks of <strong>10</strong> and <strong>50</strong> days and every <strong>100th</strong> day.
-              A <strong>streak freeze</strong> (900 coins, or 2 for 1,500) saves your streak if you miss a day. You can hold at most 2. Buy them on your Profile.
+              A <strong>streak freeze</strong> (900 coins, or 2 for 1,500) saves your streak if you miss a day. You can hold at most 2. Buy them on your Profile. Your streak grows every day you attempt the question, right or wrong.
+            </p>
+          </div>
+
+          {/* Typing */}
+          <div className="p-3.5 rounded-xl border-[2px] border-[var(--ink)] bg-[var(--coral)]/25 shadow-[2px_2px_0_var(--ink)] space-y-1">
+            <h4 className="font-black text-xs uppercase text-[var(--ink)] flex items-center gap-1">
+              <Crosshair className="w-3.5 h-3.5" />
+              <span>Type it yourself</span>
+            </h4>
+            <p className="text-xs text-[var(--ink)]">
+              Answers pasted from somewhere else are marked <strong>COPY-PASTED</strong> on your submission, and the Quizmaster can see it.
             </p>
           </div>
         </div>

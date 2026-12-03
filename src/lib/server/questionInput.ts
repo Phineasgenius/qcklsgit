@@ -24,6 +24,8 @@ export interface ParsedQuestion {
   scheduledDate: string;
   /** undefined = leave the image as it is; '' = no image */
   imagePath?: string;
+  /** picture shown with the answer after a member finishes; same rules as imagePath */
+  answerImagePath?: string;
 }
 
 /** Validates the body sent by the Quizmaster console (used for both create and edit). */
@@ -38,13 +40,20 @@ export function parseQuestionInput(b: Record<string, unknown>): { value: ParsedQ
 
   if (!title) return { error: 'Question title is empty.' };
   if (!questionText) return { error: 'Question text is empty.' };
-  if (!hintDifficult) return { error: 'Hint 1 is empty. Please provide at least the first clue.' };
+  // Any mix of the three hint levels is allowed (for example only the easy one), but at least one.
+  if (!hintDifficult && !hintMedium && !hintEasy) return { error: 'Please add at least one hint.' };
   if (scheduledDate && !validDate(scheduledDate)) return { error: 'The date is not valid.' };
 
   let imagePath: string | undefined;
   if (b.imagePath !== undefined) {
     imagePath = str(b.imagePath, 60);
     if (imagePath && !IMAGE_PATH_RE.test(imagePath)) return { error: 'The image is not valid. Please upload it again.' };
+  }
+
+  let answerImagePath: string | undefined;
+  if (b.answerImagePath !== undefined) {
+    answerImagePath = str(b.answerImagePath, 60);
+    if (answerImagePath && !IMAGE_PATH_RE.test(answerImagePath)) return { error: 'The answer image is not valid. Please upload it again.' };
   }
 
   // Older clients sent a single "answer"; treat it as a 1-part question.
@@ -86,7 +95,7 @@ export function parseQuestionInput(b: Record<string, unknown>): { value: ParsedQ
     parts.push({ label, answer, alternatives });
   }
 
-  return { value: { title, questionText, hintDifficult, hintMedium, hintEasy, explanation, parts, scheduledDate, imagePath } };
+  return { value: { title, questionText, hintDifficult, hintMedium, hintEasy, explanation, parts, scheduledDate, imagePath, answerImagePath } };
 }
 
 /** Database columns for a parsed question. Old funda columns are left empty on purpose. */
@@ -105,5 +114,6 @@ export function questionColumns(v: ParsedQuestion) {
     is_funda: false,
     scheduled_date: v.scheduledDate || null,
     ...(v.imagePath !== undefined ? { image_path: v.imagePath || null } : {}),
+    ...(v.answerImagePath !== undefined ? { answer_image_path: v.answerImagePath || null } : {}),
   };
 }

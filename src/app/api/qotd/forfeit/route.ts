@@ -30,6 +30,8 @@ export const POST = handle(async (req) => {
     p_feedback: 'Participant revealed the solution.',
     p_forfeit: true,
     p_max_attempts: maxAttemptsFor(q),
+    p_pasted: false,
+    p_paste_reason: null,
   });
 
   if (error) {

@@ -133,7 +133,10 @@ export default function HomePage() {
                 </span>
               )}
               {currentUser.role === 'user' && (
-                <Link href="/profile" className="underline text-[var(--text-secondary)] hover:text-[var(--ink)]">Profile</Link>
+                <>
+                  <Link href="/profile" className="underline text-[var(--text-secondary)] hover:text-[var(--ink)]">Profile</Link>
+                  <Link href="/contribute" className="underline text-[var(--text-secondary)] hover:text-[var(--ink)]">Contribute</Link>
+                </>
               )}
               <span className="text-[var(--text-secondary)]">
                 CW: {currentUser.wrongCount === 0 ? currentUser.correctCount : (currentUser.correctCount / currentUser.wrongCount).toFixed(2)}
@@ -264,6 +267,10 @@ export default function HomePage() {
             <button onClick={() => setActiveTab('leaderboard')} className="hover:text-[var(--ink)] hover:underline">
               Leaderboard
             </button>
+            <span>•</span>
+            <Link href="/contribute" className="hover:text-[var(--ink)] hover:underline">
+              Contribute a Question
+            </Link>
             <span>•</span>
             <button onClick={handleOpenQM} className="hover:text-[var(--ink)] hover:underline">
               QM Portal

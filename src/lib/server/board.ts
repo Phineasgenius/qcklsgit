@@ -54,7 +54,7 @@ export async function streaksFor(ids: string[]): Promise<Map<string, StreakInfo>
     .from('submissions')
     .select('user_id, created_at')
     .in('user_id', ids)
-    .eq('is_correct', true)
+    .eq('is_forfeit', false) // any real attempt keeps a streak going, right or wrong
     .range(0, 49999);
   if (error) throw error;
 

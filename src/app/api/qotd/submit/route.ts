@@ -30,6 +30,10 @@ export const POST = handle(async (req) => {
   // New clients send one guess per part; an old open page sends a single "guess".
   const raw: unknown[] = Array.isArray(b.guesses) ? b.guesses : parts.length === 1 && typeof b.guess === 'string' ? [b.guess] : [];
   const guesses = parts.map((_, i) => str(raw[i], 300));
+  // The browser tells us which boxes were filled by pasting (a signal, not a proof).
+  const rawPasted: unknown[] = Array.isArray(b.pasted) ? b.pasted : [];
+  const pastedFlags = parts.map((_, i) => rawPasted[i] === true);
+  const pasteReason = str(b.pasteReason, 120);
 
   const solved = new Set(await solvedPartsFor(me.id, q.id, parts.length));
   const todo = parts.map((_, i) => i).filter((i) => !solved.has(i));
@@ -45,7 +49,7 @@ export const POST = handle(async (req) => {
   const results = todo.map((i) => {
     const g = guesses[i];
     const m = g ? checkPart(g, parts[i].answer, parts[i].alternatives) : { isMatch: false, confidence: 0 };
-    return { idx: i, label: parts[i].label, guess: g, correct: m.isMatch, points: m.isMatch ? shares[i] : 0, confidence: m.confidence };
+    return { idx: i, label: parts[i].label, guess: g, correct: m.isMatch, points: m.isMatch ? shares[i] : 0, confidence: m.confidence, pasted: Boolean(g) && pastedFlags[i] };
   });
 
   const nowSolved = new Set<number>([...solved, ...results.filter((r) => r.correct).map((r) => r.idx)]);
@@ -70,12 +74,14 @@ export const POST = handle(async (req) => {
     p_question_id: q.id,
     p_guess: guessText,
     p_hints: tiers,
-    p_parts: results.map(({ idx, label, guess, correct, points }) => ({ idx, label, guess, correct, points })),
+    p_parts: results.map(({ idx, label, guess, correct, points, pasted }) => ({ idx, label, guess, correct, points, pasted })),
     p_total_parts: parts.length,
     p_score: Number((avg * 100).toFixed(2)),
     p_feedback: feedback,
     p_forfeit: false,
     p_max_attempts: maxAttemptsFor(q),
+    p_pasted: results.some((r) => r.pasted),
+    p_paste_reason: pasteReason || null,
   });
 
   if (error) {
@@ -85,8 +91,8 @@ export const POST = handle(async (req) => {
     throw error;
   }
 
-  // Streak milestones (10, 50, every 100th day) pay bonus coins, once per day.
-  if (complete) {
+  // Streak milestones (10, 50, every 100th day) pay bonus coins, once per day. Any attempt keeps the streak going.
+  if (todo.length > 0) {
     try {
       const current = (await streaksFor([me.id])).get(me.id)?.current ?? 0;
       const bonus = streakBonus(current);

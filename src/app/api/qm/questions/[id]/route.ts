@@ -22,12 +22,13 @@ export const PATCH = handle<Ctx>(async (_req, { params }) => {
 export const DELETE = handle<Ctx>(async (_req, { params }) => {
   if (!(await isQM())) return fail('Quizmaster access required.', 403);
   const { id } = await params;
-  const q = await db().from('questions').select('status, image_path').eq('id', id).maybeSingle();
+  const q = await db().from('questions').select('status, image_path, answer_image_path').eq('id', id).maybeSingle();
   if (!q.data) return fail('Question not found.', 404);
   if (q.data.status === 'active') return fail('This is the live question. Make another question active before deleting it.');
   const { error } = await db().from('questions').delete().eq('id', id);
   if (error) throw error;
   await removeImage(q.data.image_path);
+  await removeImage(q.data.answer_image_path);
   return json({ ok: true });
 });
 
@@ -40,7 +41,7 @@ export const PUT = handle<Ctx>(async (req, { params }) => {
   if ('error' in parsed) return fail(parsed.error);
   const v = parsed.value;
 
-  const cur = await db().from('questions').select('id, parts, scheduled_date, image_path').eq('id', id).maybeSingle();
+  const cur = await db().from('questions').select('id, parts, scheduled_date, image_path, answer_image_path').eq('id', id).maybeSingle();
   if (!cur.data) return fail('Question not found.', 404);
 
   // The number of answers is locked once members have submitted (their per-part progress depends on it).
@@ -66,6 +67,9 @@ export const PUT = handle<Ctx>(async (req, { params }) => {
   // The picture was replaced or removed: delete the old file.
   if (cur.data.image_path && v.imagePath !== undefined && v.imagePath !== cur.data.image_path) {
     await removeImage(cur.data.image_path);
+  }
+  if (cur.data.answer_image_path && v.answerImagePath !== undefined && v.answerImagePath !== cur.data.answer_image_path) {
+    await removeImage(cur.data.answer_image_path);
   }
   return json({ ok: true });
 });
