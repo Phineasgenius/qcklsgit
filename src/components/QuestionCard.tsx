@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { HintTier, QotdState } from '@/types';
 import { useAuth } from '@/context/AuthContext';
 import { apiFetch } from '@/lib/api';
@@ -53,6 +53,12 @@ export function QuestionCard({ qotd, onChange, onOpenShareModal }: QuestionCardP
   const [pasteModal, setPasteModal] = useState(false);
   const [pasteReason, setPasteReason] = useState('');
 
+  // Opens the popup whenever a pasted attempt has no reason yet (right after submit, or after a refresh).
+  const needsReason = attempts.some((a) => a.pasted && !a.pasteReason);
+  useEffect(() => {
+    if (needsReason) setPasteModal(true);
+  }, [needsReason]);
+
   const unlockedTiers = Object.keys(unlockedHints) as HintTier[];
   const potentialPoints = unlockedTiers.includes('easy')
     ? 50
@@ -97,13 +103,12 @@ export function QuestionCard({ qotd, onChange, onOpenShareModal }: QuestionCardP
 
   const buildAnswers = () => question.parts.map((_, i) => (solvedSet.has(i) ? '' : guesses[i] ?? ''));
 
-  const submitAnswers = async (answers: string[], reason: string) => {
+  const submitAnswers = async (answers: string[]) => {
     const flags = answers.map((a, i) => Boolean(a.trim()) && pastedFlags[i]);
     const state = await post('/api/qotd/submit', {
       questionId: question.id,
       guesses: answers,
       pasted: flags,
-      pasteReason: flags.some(Boolean) ? reason : '',
     });
     if (!state) return;
     setGuesses(question.parts.map(() => ''));
@@ -126,19 +131,16 @@ export function QuestionCard({ qotd, onChange, onOpenShareModal }: QuestionCardP
       setError(multi ? 'Please answer at least one part.' : 'Answer is empty. Please enter your answer.');
       return;
     }
-    // A pasted answer gets a short "why?" first; it is marked COPY-PASTED either way.
-    if (answers.some((a, i) => a.trim() && pastedFlags[i])) {
-      setPasteReason('');
-      setPasteModal(true);
-      return;
-    }
-    await submitAnswers(answers, '');
+    await submitAnswers(answers);
   };
 
-  const retypePasted = () => {
-    setGuesses((prev) => prev.map((g, i) => (pastedFlags[i] ? '' : g)));
-    setPastedFlags(question.parts.map(() => false));
-    setPasteModal(false);
+  const submitPasteReason = async () => {
+    if (!pasteReason || busy) return;
+    const state = await post('/api/qotd/paste-reason', { questionId: question.id, reason: pasteReason });
+    if (state) {
+      setPasteModal(false);
+      setPasteReason('');
+    }
   };
 
   const handleConfirmForfeit = async () => {
@@ -493,7 +495,7 @@ export function QuestionCard({ qotd, onChange, onOpenShareModal }: QuestionCardP
         </div>
       )}
 
-      {/* Copy-paste check */}
+      {/* Copy-paste check (opens after the answer is already submitted) */}
       {pasteModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fadeIn">
           <div role="dialog" aria-modal="true" className="card-neo w-full max-w-md p-6 bg-[var(--bg-secondary)] space-y-4">
@@ -502,8 +504,8 @@ export function QuestionCard({ qotd, onChange, onOpenShareModal }: QuestionCardP
               <h3 className="text-lg font-extrabold text-[var(--ink)]">Why did you copy-paste?</h3>
             </div>
             <p className="text-xs sm:text-sm font-medium text-[var(--text-secondary)] leading-relaxed">
-              Your answer looks pasted instead of typed. Quiz Club is about working things out yourself, so a pasted answer is marked{' '}
-              <strong className="text-[var(--ink)]">COPY-PASTED</strong> on your submission, and the Quizmaster can see it. Tell us why:
+              Your answer has been submitted, but it looked pasted instead of typed. It is marked{' '}
+              <strong className="text-[var(--ink)]">COPY-PASTED</strong> and the Quizmaster can see it. Tell us why:
             </p>
             <div className="space-y-2">
               {PASTE_REASONS.map((r) => (
@@ -513,16 +515,10 @@ export function QuestionCard({ qotd, onChange, onOpenShareModal }: QuestionCardP
                 </label>
               ))}
             </div>
-            <div className="flex items-center justify-end gap-2.5 pt-2 flex-wrap">
-              <button onClick={retypePasted} className="btn-neo btn-neo-secondary text-xs">I&apos;ll type it myself</button>
-              <button
-                onClick={() => {
-                  setPasteModal(false);
-                  submitAnswers(buildAnswers(), pasteReason);
-                }}
-                className="btn-neo btn-neo-primary text-xs"
-              >
-                Submit anyway
+            {error && <div className="text-xs font-bold text-[var(--red)]">{error}</div>}
+            <div className="flex items-center justify-end pt-2">
+              <button onClick={submitPasteReason} disabled={!pasteReason || busy} className="btn-neo btn-neo-primary text-xs disabled:opacity-50">
+                {busy ? 'Saving…' : 'Send'}
               </button>
             </div>
           </div>

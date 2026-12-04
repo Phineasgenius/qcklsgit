@@ -83,6 +83,8 @@ export interface QotdAttempt {
   feedback: string;
   /** this answer was pasted rather than typed */
   pasted?: boolean;
+  /** why the member says they pasted (empty until they answer the popup) */
+  pasteReason?: string;
 }
 
 export interface QotdResult {

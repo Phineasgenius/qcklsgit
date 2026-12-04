@@ -50,6 +50,7 @@ interface AttemptRow {
   hints_unlocked: HintTier[] | null;
   part_results: PartResult[] | null;
   pasted: boolean | null;
+  paste_reason: string | null;
 }
 
 export const TIERS: HintTier[] = ['difficult', 'medium', 'easy'];
@@ -181,6 +182,7 @@ export async function buildState(userId: string | null): Promise<QotdState> {
     forfeited: r.is_forfeit,
     feedback: r.match_feedback ?? '',
     pasted: Boolean(r.pasted),
+    pasteReason: r.paste_reason ?? undefined,
   }));
   state.solvedParts = solvedIndexes(rows, parts.length);
 
