@@ -4,6 +4,7 @@ import { partsOf, type QuestionRow } from '@/lib/server/qotd';
 import { parseQuestionInput, todayIST } from '@/lib/server/questionInput';
 import { insertDraftQuestion } from '@/lib/server/questions';
 import { imageUrl } from '@/lib/server/images';
+import { mediaUrl } from '@/lib/server/media';
 
 export const dynamic = 'force-dynamic';
 
@@ -30,6 +31,10 @@ export const GET = handle(async () => {
     imageUrl: imageUrl(q.image_path),
     answerImagePath: q.answer_image_path ?? undefined,
     answerImageUrl: imageUrl(q.answer_image_path),
+    mediaPath: q.media_path ?? undefined,
+    mediaUrl: mediaUrl(q.media_path),
+    answerMediaPath: q.answer_media_path ?? undefined,
+    answerMediaUrl: mediaUrl(q.answer_media_path),
     contributorName: q.contributor_name ?? undefined,
     createdAt: q.created_at,
   }));

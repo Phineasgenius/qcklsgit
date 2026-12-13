@@ -135,6 +135,7 @@ export default function HomePage() {
               {currentUser.role === 'user' && (
                 <>
                   <Link href="/profile" className="underline text-[var(--text-secondary)] hover:text-[var(--ink)]">Profile</Link>
+                  <Link href="/library" className="underline text-[var(--text-secondary)] hover:text-[var(--ink)]">Library</Link>
                   <Link href="/contribute" className="underline text-[var(--text-secondary)] hover:text-[var(--ink)]">Contribute</Link>
                 </>
               )}

@@ -71,6 +71,8 @@ export const POST = handle(async (req) => {
     explanation: v.explanation || null,
     image_path: v.imagePath || null,
     answer_image_path: v.answerImagePath || null,
+    media_path: v.mediaPath || null,
+    answer_media_path: v.answerMediaPath || null,
   });
   if (error) throw error;
   return json({ ok: true });

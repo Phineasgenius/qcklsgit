@@ -98,6 +98,17 @@ export function HowToPlayModal({ isOpen, onClose }: HowToPlayModalProps) {
             </p>
           </div>
 
+          {/* Library */}
+          <div className="p-3.5 rounded-xl border-[2px] border-[var(--ink)] bg-[var(--lilac)]/25 shadow-[2px_2px_0_var(--ink)] space-y-1">
+            <h4 className="font-black text-xs uppercase text-[var(--ink)] flex items-center gap-1">
+              <Star className="w-3.5 h-3.5" />
+              <span>Question Library</span>
+            </h4>
+            <p className="text-xs text-[var(--ink)]">
+              Missed a day? Answer it from the <strong>Library</strong> before the week ends (Sunday midnight IST) and you still get points. Questions from earlier weeks are practice only. Catching up does not add to your streak.
+            </p>
+          </div>
+
           {/* Coins */}
           <div className="p-3.5 rounded-xl border-[2px] border-[var(--ink)] bg-[var(--yellow)]/25 shadow-[2px_2px_0_var(--ink)] space-y-1">
             <h4 className="font-black text-xs uppercase text-[var(--ink)] flex items-center gap-1">

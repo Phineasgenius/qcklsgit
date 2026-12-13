@@ -1,6 +1,7 @@
 import { db } from '@/lib/server/db';
+import { playableQuestion } from '@/lib/server/play';
 import { fail, freshUser, handle, json, readBody, requireUser, str } from '@/lib/server/helpers';
-import { buildState, getActiveQuestion, maxAttemptsFor, partsOf, pointsPerPart, solvedPartsFor } from '@/lib/server/qotd';
+import { buildState, maxAttemptsFor, partsOf, pointsPerPart, solvedPartsFor } from '@/lib/server/qotd';
 import { checkPart } from '@/lib/fuzzyMatch';
 import { streaksFor } from '@/lib/server/board';
 import { applyFreezes, awardCoins } from '@/lib/server/coins';
@@ -15,13 +16,9 @@ export const POST = handle(async (req) => {
 
   const b = await readBody(req);
 
-  const q = await getActiveQuestion();
-  if (!q) return fail('There is no active question right now.', 404);
-
-  // The page may have been open since before midnight: never grade an answer against a different question.
-  if (typeof b.questionId === 'string' && b.questionId && b.questionId !== q.id) {
-    return fail('A new question has just gone live. Please read it before answering.', 409, { state: await buildState(me.id) });
-  }
+  const found = await playableQuestion(b, me.id);
+  if (found instanceof Response) return found;
+  const { q, catchup } = found;
 
   // A tab left open since yesterday must still get its freezes applied before today's answer is saved.
   await applyFreezes(me.id);
@@ -82,17 +79,18 @@ export const POST = handle(async (req) => {
     p_max_attempts: maxAttemptsFor(q),
     p_pasted: results.some((r) => r.pasted),
     p_paste_reason: pasteReason || null,
+    p_catchup: catchup,
   });
 
   if (error) {
     if (/already_finished|no_attempts_left|23505/.test(`${error.message} ${error.code}`)) {
-      return fail('You have no attempts left for this question.', 409, { state: await buildState(me.id) });
+      return fail('You have no attempts left for this question.', 409, { state: await buildState(me.id, q) });
     }
     throw error;
   }
 
-  // Streak milestones (10, 50, every 100th day) pay bonus coins, once per day. Any attempt keeps the streak going.
-  if (todo.length > 0) {
+  // Streak milestones (10, 50, every 100th day) pay bonus coins, once per day. Any attempt on today's question keeps the streak going.
+  if (!catchup && todo.length > 0) {
     try {
       const current = (await streaksFor([me.id])).get(me.id)?.current ?? 0;
       const bonus = streakBonus(current);
@@ -102,5 +100,5 @@ export const POST = handle(async (req) => {
     }
   }
 
-  return json({ state: await buildState(me.id), user: await freshUser(me.id) });
+  return json({ state: await buildState(me.id, q), user: await freshUser(me.id) });
 });

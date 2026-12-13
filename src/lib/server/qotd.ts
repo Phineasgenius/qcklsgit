@@ -2,6 +2,8 @@ import { db } from './db';
 import { streaksFor } from './board';
 import { splitPoints } from '@/lib/points';
 import { imageUrl } from './images';
+import { mediaUrl } from './media';
+import { currentWeekStart, weekStartOf } from './week';
 import type { HintTier, QotdState, QotdAttempt } from '@/types';
 
 export interface PartRow {
@@ -28,6 +30,8 @@ export interface QuestionRow {
   scheduled_date?: string | null;
   image_path?: string | null;
   answer_image_path?: string | null;
+  media_path?: string | null;
+  answer_media_path?: string | null;
   contributor_name?: string | null;
   created_at: string;
 }
@@ -131,13 +135,35 @@ export async function getActiveQuestion(): Promise<QuestionRow | null> {
   return data ? await fetchActive() : q;
 }
 
-function istDate(iso: string | null): string {
+export function istDate(iso: string | null): string {
   const base = iso ? new Date(iso).getTime() : Date.now();
   return new Date(base + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
 }
 
-export async function buildState(userId: string | null): Promise<QotdState> {
-  const q = await getActiveQuestion();
+/** A question that has already had its day. */
+export async function getPastQuestion(id: string): Promise<QuestionRow | null> {
+  await getActiveQuestion(); // switches to today's question first, if that is due
+  const { data } = await db().from('questions').select('*').eq('id', id).eq('status', 'archived').not('published_at', 'is', null).maybeSingle();
+  return (data as QuestionRow | null) ?? null;
+}
+
+/** Past questions of the current Monday-Sunday week (IST) can still earn points. */
+export function isOpenForPoints(q: QuestionRow): boolean {
+  return Boolean(q.published_at) && weekStartOf(istDate(q.published_at)) === currentWeekStart();
+}
+
+export function solutionOf(q: QuestionRow): NonNullable<QotdState['solution']> {
+  return {
+    answers: partsOf(q).map((p) => ({ label: p.label, answer: p.answer })),
+    explanation: (q.explanation ?? q.funda) || undefined,
+    imageUrl: imageUrl(q.answer_image_path),
+    mediaUrl: mediaUrl(q.answer_media_path),
+  };
+}
+
+/** A member's state for today's question, or for the past question passed in. */
+export async function buildState(userId: string | null, past?: QuestionRow): Promise<QotdState> {
+  const q = past ?? (await getActiveQuestion());
   const empty: QotdState = {
     question: null, maxAttempts: 0, attempts: [], unlockedHints: {}, solvedParts: [], result: null, solution: null, streak: null,
   };
@@ -156,6 +182,7 @@ export async function buildState(userId: string | null): Promise<QotdState> {
       availableHints: TIERS.filter((t) => hintText(q, t) !== null),
       parts: parts.map((p) => ({ label: p.label })),
       imageUrl: imageUrl(q.image_path),
+      mediaUrl: mediaUrl(q.media_path),
       contributedBy: q.contributor_name ?? undefined,
     },
     maxAttempts: max,
@@ -199,11 +226,7 @@ export async function buildState(userId: string | null): Promise<QotdState> {
       feedback: last?.match_feedback ?? '',
       hintsUnlocked: (solved?.hints_unlocked ?? (Object.keys(state.unlockedHints) as HintTier[])),
     };
-    state.solution = {
-      answers: parts.map((p) => ({ label: p.label, answer: p.answer })),
-      explanation: (q.explanation ?? q.funda) || undefined,
-      imageUrl: imageUrl(q.answer_image_path),
-    };
+    state.solution = solutionOf(q);
   }
 
   return state;

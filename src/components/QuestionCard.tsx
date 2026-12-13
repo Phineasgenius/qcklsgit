@@ -5,6 +5,7 @@ import { HintTier, QotdState } from '@/types';
 import { useAuth } from '@/context/AuthContext';
 import { apiFetch } from '@/lib/api';
 import { splitPoints } from '@/lib/points';
+import { MediaPlayer } from './MediaPlayer';
 import confetti from 'canvas-confetti';
 import {
   Send,
@@ -23,6 +24,8 @@ interface QuestionCardProps {
   qotd: QotdState;
   onChange: (state: QotdState) => void;
   onOpenShareModal: (points: number, hints: HintTier[]) => void;
+  /** an earlier question of this week, opened from the library */
+  archive?: boolean;
 }
 
 const HINT_META: Record<HintTier, { label: string; badgeColor: string; maxPts: number }> = {
@@ -39,7 +42,7 @@ const PASTE_REASONS = [
   'Other',
 ];
 
-export function QuestionCard({ qotd, onChange, onOpenShareModal }: QuestionCardProps) {
+export function QuestionCard({ qotd, onChange, onOpenShareModal, archive = false }: QuestionCardProps) {
   const { refreshUser } = useAuth();
   const question = qotd.question!;
   const { attempts, maxAttempts, result, solution, unlockedHints } = qotd;
@@ -84,7 +87,7 @@ export function QuestionCard({ qotd, onChange, onOpenShareModal }: QuestionCardP
   const post = async (url: string, body?: unknown): Promise<QotdState | null> => {
     setBusy(true);
     setError('');
-    const res = await apiFetch<{ state?: QotdState }>(url, { method: 'POST', body: body ?? {} });
+    const res = await apiFetch<{ state?: QotdState }>(url, { method: 'POST', body: { ...(body as object), archive } });
     setBusy(false);
     if (res.data.state) onChange(res.data.state);
     if (!res.ok) {
@@ -162,7 +165,7 @@ export function QuestionCard({ qotd, onChange, onOpenShareModal }: QuestionCardP
     </div>
   );
 
-  const explanationBlock = (solution?.explanation || solution?.imageUrl) && (
+  const explanationBlock = (solution?.explanation || solution?.imageUrl || solution?.mediaUrl) && (
     <div className="mt-2 pt-2 border-t-[1.5px] border-[var(--ink)] text-xs font-medium text-[var(--text-secondary)] leading-relaxed space-y-2">
       {solution?.explanation && (
         <div>
@@ -180,6 +183,7 @@ export function QuestionCard({ qotd, onChange, onOpenShareModal }: QuestionCardP
           />
         </div>
       )}
+      {solution?.mediaUrl && <MediaPlayer url={solution.mediaUrl} />}
     </div>
   );
 
@@ -213,7 +217,7 @@ export function QuestionCard({ qotd, onChange, onOpenShareModal }: QuestionCardP
       <div className="space-y-3">
         <div className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-[var(--red)]">
           <Flame className="w-4 h-4 fill-[var(--red)]" />
-          <span>Question of the Day</span>
+          <span>{archive ? 'From the Library' : 'Question of the Day'}</span>
         </div>
         <h2 className="text-xl sm:text-2xl md:text-3xl font-extrabold leading-snug tracking-tight text-[var(--ink)]">{question.questionText}</h2>
 
@@ -231,6 +235,7 @@ export function QuestionCard({ qotd, onChange, onOpenShareModal }: QuestionCardP
             />
           </div>
         )}
+        {question.mediaUrl && <MediaPlayer url={question.mediaUrl} />}
         <p className="text-xs font-semibold text-[var(--text-secondary)]">
           {multi && (
             <>

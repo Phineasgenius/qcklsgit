@@ -1,6 +1,7 @@
 import { db } from '@/lib/server/db';
+import { playableQuestion } from '@/lib/server/play';
 import { fail, freshUser, handle, json, readBody, requireUser, str } from '@/lib/server/helpers';
-import { buildState, getActiveQuestion } from '@/lib/server/qotd';
+import { buildState } from '@/lib/server/qotd';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,11 +14,9 @@ export const POST = handle(async (req) => {
   const reason = str(b.reason, 120);
   if (!reason) return fail('Please pick a reason.');
 
-  const q = await getActiveQuestion();
-  if (!q) return fail('There is no active question right now.', 404);
-  if (typeof b.questionId === 'string' && b.questionId && b.questionId !== q.id) {
-    return fail('A new question has just gone live.', 409, { state: await buildState(me.id) });
-  }
+  const found = await playableQuestion(b, me.id);
+  if (found instanceof Response) return found;
+  const { q } = found;
 
   const { error } = await db()
     .from('submissions')
@@ -28,5 +27,5 @@ export const POST = handle(async (req) => {
     .is('paste_reason', null);
   if (error) throw error;
 
-  return json({ state: await buildState(me.id), user: await freshUser(me.id) });
+  return json({ state: await buildState(me.id, q), user: await freshUser(me.id) });
 });

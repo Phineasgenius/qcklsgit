@@ -94,6 +94,9 @@ export function Header({
             >
               Leaderboard
             </button>
+            <Link href="/library" className="px-3 py-1 rounded-full text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--ink)]">
+              Library
+            </Link>
           </div>
 
           {/* Rules Button */}

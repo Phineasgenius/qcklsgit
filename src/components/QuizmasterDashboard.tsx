@@ -20,6 +20,8 @@ import {
   Image as ImageIcon,
   Inbox
 } from 'lucide-react';
+import { MediaField, toMedia, type MediaValue } from './MediaField';
+import { MediaPlayer } from './MediaPlayer';
 import { uploadQuestionImage } from '@/lib/clientImage';
 
 /** Today's date in IST as YYYY-MM-DD. */
@@ -88,6 +90,8 @@ export function QuizmasterDashboard({
   const [answerImagePath, setAnswerImagePath] = useState('');
   const [answerImageUrl, setAnswerImageUrl] = useState('');
   const [uploadingAnswerImage, setUploadingAnswerImage] = useState(false);
+  const [media, setMedia] = useState<MediaValue>(null);
+  const [answerMedia, setAnswerMedia] = useState<MediaValue>(null);
   const [fromContributionId, setFromContributionId] = useState<string | null>(null);
   const [contribs, setContribs] = useState<QMContribution[]>([]);
   const [formMsg, setFormMsg] = useState('');
@@ -148,6 +152,8 @@ export function QuizmasterDashboard({
     setHasAnswerImage(false);
     setAnswerImagePath('');
     setAnswerImageUrl('');
+    setMedia(null);
+    setAnswerMedia(null);
     setFromContributionId(null);
     setFormMsg('');
   };
@@ -175,6 +181,8 @@ export function QuizmasterDashboard({
     setHasAnswerImage(Boolean(q.answerImagePath));
     setAnswerImagePath(q.answerImagePath ?? '');
     setAnswerImageUrl(q.answerImageUrl ?? '');
+    setMedia(toMedia(q.mediaPath, q.mediaUrl));
+    setAnswerMedia(toMedia(q.answerMediaPath, q.answerMediaUrl));
     setFormMsg('');
     setActiveTab('new');
   };
@@ -203,6 +211,8 @@ export function QuizmasterDashboard({
     setHasAnswerImage(Boolean(c.answerImagePath));
     setAnswerImagePath(c.answerImagePath ?? '');
     setAnswerImageUrl(c.answerImageUrl ?? '');
+    setMedia(toMedia(c.mediaPath, c.mediaUrl));
+    setAnswerMedia(toMedia(c.answerMediaPath, c.answerMediaUrl));
     setFormMsg('');
     setActiveTab('new');
   };
@@ -259,6 +269,9 @@ export function QuizmasterDashboard({
     if (uploadingAnswerImage) return setFormMsg('Please wait for the answer image upload to finish.');
     if (hasAnswerImage && !answerImagePath) return setFormMsg('Please upload the answer image, or choose "No" for the answer image.');
 
+    if (media && !media.path) return setFormMsg('Please upload the question video / audio (or wait for it to finish), or choose "No".');
+    if (answerMedia && !answerMedia.path) return setFormMsg('Please upload the answer video / audio (or wait for it to finish), or choose "No".');
+
     const active = parts.slice(0, partCount);
     for (let i = 0; i < active.length; i++) {
       if (!active[i].answer.trim()) {
@@ -284,6 +297,8 @@ export function QuizmasterDashboard({
         scheduledDate,
         imagePath: hasImage ? imagePath : '',
         answerImagePath: hasAnswerImage ? answerImagePath : '',
+        mediaPath: media?.path ?? '',
+        answerMediaPath: answerMedia?.path ?? '',
         contributionId: fromContributionId ?? undefined,
       },
     });
@@ -538,6 +553,11 @@ export function QuizmasterDashboard({
                             Image
                           </span>
                         )}
+                        {q.mediaUrl && (
+                          <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-[var(--paper-deep)] text-[var(--ink)] border-[1.5px] border-[var(--ink)]">
+                            Video / Audio
+                          </span>
+                        )}
                         {q.contributorName && (
                           <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-[var(--paper-deep)] text-[var(--ink)] border-[1.5px] border-[var(--ink)]">
                             By {q.contributorName}
@@ -721,6 +741,14 @@ export function QuizmasterDashboard({
                 </div>
               )}
             </div>
+
+            <MediaField
+              question="Does this question have video or audio?"
+              help="Members can play it right under the question."
+              value={media}
+              onChange={setMedia}
+              endpoint="/api/qm/media"
+            />
 
             {/* Hint Tier 1 */}
             {hintOn.difficult && (
@@ -907,6 +935,14 @@ export function QuizmasterDashboard({
               )}
             </div>
 
+            <MediaField
+              question="Does the answer have video or audio?"
+              help="Members only see this after they finish the question."
+              value={answerMedia}
+              onChange={setAnswerMedia}
+              endpoint="/api/qm/media"
+            />
+
             <div className="space-y-1">
               <label className="text-xs font-black uppercase text-[var(--text-secondary)]">
                 Goes live on (optional)
@@ -967,6 +1003,8 @@ export function QuizmasterDashboard({
                     </div>
                   )}
 
+                  {c.mediaUrl && <MediaPlayer url={c.mediaUrl} className="!max-h-48" />}
+
                   <div className="space-y-1 text-[var(--ink)]">
                     {(['difficult', 'medium', 'easy'] as const)
                       .filter((t) => c.hints[t])
@@ -1001,6 +1039,8 @@ export function QuizmasterDashboard({
                       <img src={c.answerImageUrl} alt="Answer picture" className="max-h-48 max-w-full object-contain rounded-lg border-[2px] border-[var(--ink)] bg-white" />
                     </div>
                   )}
+
+                  {c.answerMediaUrl && <MediaPlayer url={c.answerMediaUrl} className="!max-h-48" />}
 
                   <div className="flex items-center justify-end gap-2 flex-wrap pt-1">
                     <button onClick={() => handleRejectContribution(c)} disabled={busyId === c.id} className="btn-neo btn-neo-secondary !py-1.5 !px-3 text-xs !text-[var(--red)]">
@@ -1139,6 +1179,11 @@ export function QuizmasterDashboard({
                         ) : (
                           <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-[var(--red)] text-white border border-[var(--ink)]">
                             {sub.pointsAwarded > 0 ? `PARTIAL (+${sub.pointsAwarded}★)` : 'WRONG'}
+                          </span>
+                        )}
+                        {sub.catchup && (
+                          <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-[var(--paper-deep)] border border-[var(--ink)]">
+                            CATCH-UP
                           </span>
                         )}
                         {sub.overridden && (

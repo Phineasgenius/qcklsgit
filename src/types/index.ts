@@ -36,6 +36,8 @@ export interface Question {
   parts: { label: string }[];
   /** Optional picture shown with the question. */
   imageUrl?: string;
+  /** optional video or audio */
+  mediaUrl?: string;
   /** set when a member contributed the question */
   contributedBy?: string;
 }
@@ -67,6 +69,10 @@ export interface QMQuestion {
   /** picture shown with the answer once a member has finished */
   answerImagePath?: string;
   answerImageUrl?: string;
+  mediaPath?: string;
+  mediaUrl?: string;
+  answerMediaPath?: string;
+  answerMediaUrl?: string;
   contributorName?: string;
   createdAt: string;
 }
@@ -105,7 +111,7 @@ export interface QotdState {
   solvedParts: number[];
   /** set once the user has finished (solved, ran out of attempts, or forfeited) */
   result: QotdResult | null;
-  solution: { answers: { label: string; answer: string }[]; explanation?: string; imageUrl?: string } | null;
+  solution: { answers: { label: string; answer: string }[]; explanation?: string; imageUrl?: string; mediaUrl?: string } | null;
   streak: StreakInfo | null;
 }
 
@@ -210,6 +216,8 @@ export interface Submission {
   /** the answer was pasted, and the reason the member gave (if any) */
   pasted: boolean;
   pasteReason?: string;
+  /** answered later in the same week, from the library */
+  catchup?: boolean;
   timestamp: string;
 }
 
@@ -227,6 +235,10 @@ export interface QMContribution {
   answerImageUrl?: string;
   imagePath?: string;
   answerImagePath?: string;
+  mediaPath?: string;
+  mediaUrl?: string;
+  answerMediaPath?: string;
+  answerMediaUrl?: string;
   status: 'pending' | 'approved' | 'rejected';
   qmNote?: string;
   createdAt: string;
@@ -241,4 +253,16 @@ export interface MyContribution {
   qmNote?: string;
   createdAt: string;
   reviewedAt?: string;
+}
+
+/** One past question in the library. */
+export interface LibraryItem {
+  id: string;
+  edition: number;
+  title: string;
+  date: string;
+  /** from the current week, so it can still earn points */
+  open: boolean;
+  status: 'new' | 'in_progress' | 'solved' | 'failed' | 'forfeited';
+  points: number;
 }

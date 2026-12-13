@@ -1,5 +1,6 @@
 import { str } from './helpers';
 import { IMAGE_PATH_RE } from './images';
+import { MEDIA_PATH_RE } from './media';
 import type { PartRow } from './qotd';
 
 export const MAX_PARTS = 5;
@@ -26,6 +27,9 @@ export interface ParsedQuestion {
   imagePath?: string;
   /** picture shown with the answer after a member finishes; same rules as imagePath */
   answerImagePath?: string;
+  /** video / audio for the question and for the answer; same rules as imagePath */
+  mediaPath?: string;
+  answerMediaPath?: string;
 }
 
 /** Validates the body sent by the Quizmaster console (used for both create and edit). */
@@ -54,6 +58,18 @@ export function parseQuestionInput(b: Record<string, unknown>): { value: ParsedQ
   if (b.answerImagePath !== undefined) {
     answerImagePath = str(b.answerImagePath, 60);
     if (answerImagePath && !IMAGE_PATH_RE.test(answerImagePath)) return { error: 'The answer image is not valid. Please upload it again.' };
+  }
+
+  let mediaPath: string | undefined;
+  if (b.mediaPath !== undefined) {
+    mediaPath = str(b.mediaPath, 60);
+    if (mediaPath && !MEDIA_PATH_RE.test(mediaPath)) return { error: 'The video / audio is not valid. Please upload it again.' };
+  }
+
+  let answerMediaPath: string | undefined;
+  if (b.answerMediaPath !== undefined) {
+    answerMediaPath = str(b.answerMediaPath, 60);
+    if (answerMediaPath && !MEDIA_PATH_RE.test(answerMediaPath)) return { error: 'The answer video / audio is not valid. Please upload it again.' };
   }
 
   // Older clients sent a single "answer"; treat it as a 1-part question.
@@ -95,7 +111,7 @@ export function parseQuestionInput(b: Record<string, unknown>): { value: ParsedQ
     parts.push({ label, answer, alternatives });
   }
 
-  return { value: { title, questionText, hintDifficult, hintMedium, hintEasy, explanation, parts, scheduledDate, imagePath, answerImagePath } };
+  return { value: { title, questionText, hintDifficult, hintMedium, hintEasy, explanation, parts, scheduledDate, imagePath, answerImagePath, mediaPath, answerMediaPath } };
 }
 
 /** Database columns for a parsed question. Old funda columns are left empty on purpose. */
@@ -115,5 +131,7 @@ export function questionColumns(v: ParsedQuestion) {
     scheduled_date: v.scheduledDate || null,
     ...(v.imagePath !== undefined ? { image_path: v.imagePath || null } : {}),
     ...(v.answerImagePath !== undefined ? { answer_image_path: v.answerImagePath || null } : {}),
+    ...(v.mediaPath !== undefined ? { media_path: v.mediaPath || null } : {}),
+    ...(v.answerMediaPath !== undefined ? { answer_media_path: v.answerMediaPath || null } : {}),
   };
 }

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/context/ThemeContext';
 import { apiFetch } from '@/lib/api';
+import { MediaField, type MediaValue } from '@/components/MediaField';
 import { uploadQuestionImage } from '@/lib/clientImage';
 import { HintTier, MyContribution } from '@/types';
 import { ArrowLeft, CheckCircle2, Clock, Image as ImageIcon, Moon, Send, Sun, XCircle } from 'lucide-react';
@@ -110,6 +111,9 @@ export default function ContributePage() {
   const [answerImageUrl, setAnswerImageUrl] = useState('');
   const [uploadingAnswerImage, setUploadingAnswerImage] = useState(false);
 
+  const [media, setMedia] = useState<MediaValue>(null);
+  const [answerMedia, setAnswerMedia] = useState<MediaValue>(null);
+
   const [msg, setMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [saving, setSaving] = useState(false);
   const [mine, setMine] = useState<MyContribution[]>([]);
@@ -164,6 +168,8 @@ export default function ContributePage() {
     setHasAnswerImage(false);
     setAnswerImagePath('');
     setAnswerImageUrl('');
+    setMedia(null);
+    setAnswerMedia(null);
   };
 
   const submit = async (e: React.FormEvent) => {
@@ -184,6 +190,9 @@ export default function ContributePage() {
     if (hasImage && !imagePath) return err('Please upload the question picture, or choose "No".');
     if (hasAnswerImage && !answerImagePath) return err('Please upload the answer picture, or choose "No".');
 
+    if (media && !media.path) return err('Please upload the question video / audio (or wait for it to finish), or choose "No".');
+    if (answerMedia && !answerMedia.path) return err('Please upload the answer video / audio (or wait for it to finish), or choose "No".');
+
     setSaving(true);
     const res = await apiFetch('/api/contribute', {
       method: 'POST',
@@ -201,6 +210,8 @@ export default function ContributePage() {
         explanation,
         imagePath: hasImage ? imagePath : '',
         answerImagePath: hasAnswerImage ? answerImagePath : '',
+        mediaPath: media?.path ?? '',
+        answerMediaPath: answerMedia?.path ?? '',
       },
     });
     setSaving(false);
@@ -277,6 +288,14 @@ export default function ContributePage() {
           url={imageUrl}
           uploading={uploadingImage}
           onPick={pickImage('question')}
+        />
+
+        <MediaField
+          question="Does the question have video or audio?"
+          help="It shows right under the question."
+          value={media}
+          onChange={setMedia}
+          endpoint="/api/contribute/media"
         />
 
         <div className="space-y-3">
@@ -364,6 +383,14 @@ export default function ContributePage() {
           url={answerImageUrl}
           uploading={uploadingAnswerImage}
           onPick={pickImage('answer')}
+        />
+
+        <MediaField
+          question="Does the answer have video or audio?"
+          help="Members only see this after they finish the question."
+          value={answerMedia}
+          onChange={setAnswerMedia}
+          endpoint="/api/contribute/media"
         />
 
         <div className="flex justify-end">

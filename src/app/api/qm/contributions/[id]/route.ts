@@ -1,6 +1,7 @@
 import { db } from '@/lib/server/db';
 import { fail, handle, isQM, json, readBody, str } from '@/lib/server/helpers';
 import { removeImage } from '@/lib/server/images';
+import { removeMedia } from '@/lib/server/media';
 import { parseQuestionInput } from '@/lib/server/questionInput';
 import { insertDraftQuestion } from '@/lib/server/questions';
 
@@ -33,6 +34,8 @@ export const PATCH = handle<Ctx>(async (req, { params }) => {
     if (upErr) throw upErr;
     await removeImage(c.image_path);
     await removeImage(c.answer_image_path);
+    await removeMedia(c.media_path);
+    await removeMedia(c.answer_media_path);
     return json({ ok: true });
   }
 
@@ -47,6 +50,8 @@ export const PATCH = handle<Ctx>(async (req, { params }) => {
       explanation: c.explanation ?? '',
       imagePath: c.image_path ?? '',
       answerImagePath: c.answer_image_path ?? '',
+      mediaPath: c.media_path ?? '',
+      answerMediaPath: c.answer_media_path ?? '',
       scheduledDate: '',
     });
     if ('error' in parsed) return fail(`This contribution cannot be approved as it is: ${parsed.error} Use "Edit & approve" to fix it.`);

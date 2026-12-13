@@ -1,6 +1,7 @@
 import { db } from '@/lib/server/db';
 import { fail, handle, isQM, json } from '@/lib/server/helpers';
 import { imageUrl } from '@/lib/server/images';
+import { mediaUrl } from '@/lib/server/media';
 import type { PartRow } from '@/lib/server/qotd';
 
 export const dynamic = 'force-dynamic';
@@ -17,6 +18,8 @@ interface Row {
   explanation: string | null;
   image_path: string | null;
   answer_image_path: string | null;
+  media_path: string | null;
+  answer_media_path: string | null;
   status: 'pending' | 'approved' | 'rejected';
   qm_note: string | null;
   created_at: string;
@@ -52,6 +55,10 @@ export const GET = handle(async () => {
       imageUrl: imageUrl(r.image_path),
       answerImagePath: r.answer_image_path ?? undefined,
       answerImageUrl: imageUrl(r.answer_image_path),
+      mediaPath: r.media_path ?? undefined,
+      mediaUrl: mediaUrl(r.media_path),
+      answerMediaPath: r.answer_media_path ?? undefined,
+      answerMediaUrl: mediaUrl(r.answer_media_path),
       status: r.status,
       qmNote: r.qm_note ?? undefined,
       createdAt: r.created_at,

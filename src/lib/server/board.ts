@@ -55,6 +55,7 @@ export async function streaksFor(ids: string[]): Promise<Map<string, StreakInfo>
     .select('user_id, created_at')
     .in('user_id', ids)
     .eq('is_forfeit', false) // any real attempt keeps a streak going, right or wrong
+    .eq('is_catchup', false) // catching up on an earlier question does not
     .range(0, 49999);
   if (error) throw error;
 

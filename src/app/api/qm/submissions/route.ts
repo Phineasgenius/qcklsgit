@@ -8,7 +8,7 @@ export const GET = handle(async () => {
   const { data, error } = await db()
     .from('submissions')
     .select(
-      'id, guess, is_correct, is_forfeit, is_overridden, attempt_no, hints_unlocked, points_awarded, pasted, paste_reason, created_at, profiles(name, uid), questions(edition)'
+      'id, guess, is_correct, is_forfeit, is_overridden, attempt_no, hints_unlocked, points_awarded, pasted, paste_reason, is_catchup, created_at, profiles(name, uid), questions(edition)'
     )
     .order('created_at', { ascending: false })
     .limit(300);
@@ -32,6 +32,7 @@ export const GET = handle(async () => {
       overridden: Boolean(s.is_overridden),
       pasted: Boolean(s.pasted),
       pasteReason: s.paste_reason ?? undefined,
+      catchup: Boolean(s.is_catchup),
       attemptNo: s.attempt_no ?? 1,
       hintsUsed: hints,
       pointsAwarded: s.points_awarded,
