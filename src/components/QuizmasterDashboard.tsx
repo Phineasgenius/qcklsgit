@@ -938,7 +938,7 @@ export function QuizmasterDashboard({
 
         {/* Tab 5: Review member contributions */}
         {activeTab === 'review' && (
-          <div className="space-y-4">
+          <div className="overflow-y-auto p-5 flex-1 space-y-4">
             <p className="text-xs font-semibold text-[var(--text-secondary)] leading-relaxed">
               Questions sent in by members. <strong>Approve</strong> adds it to the Repository as a waiting question and credits the member.
               <strong> Edit &amp; approve</strong> opens it in the form so you can change it first. <strong>Decline</strong> sends your note back to the member.
@@ -1003,7 +1003,7 @@ export function QuizmasterDashboard({
                   )}
 
                   <div className="flex items-center justify-end gap-2 flex-wrap pt-1">
-                    <button onClick={() => handleRejectContribution(c)} disabled={busyId === c.id} className="btn-neo btn-neo-secondary !py-1.5 !px-3 text-xs text-[var(--red)]">
+                    <button onClick={() => handleRejectContribution(c)} disabled={busyId === c.id} className="btn-neo btn-neo-secondary !py-1.5 !px-3 text-xs !text-[var(--red)]">
                       <X className="w-3.5 h-3.5" />
                       <span>Decline</span>
                     </button>
@@ -1021,16 +1021,18 @@ export function QuizmasterDashboard({
             )}
 
             {decidedContribs.length > 0 && (
-              <div className="pt-3 border-t-[2px] border-[var(--ink)] space-y-1.5">
+              <div className="pt-4 border-t-[2px] border-[var(--ink)] space-y-2">
                 <div className="text-[11px] font-black uppercase tracking-wider text-[var(--text-secondary)]">Recent decisions</div>
                 {decidedContribs.map((c) => (
-                  <div key={c.id} className="text-xs font-semibold text-[var(--ink)] flex flex-wrap items-center gap-x-2">
-                    <span className={`text-[10px] font-black px-2 py-0.5 rounded-full border border-[var(--ink)] ${c.status === 'approved' ? 'bg-[var(--teal)]' : 'bg-[var(--red)] text-white'}`}>
-                      {c.status === 'approved' ? 'APPROVED' : 'DECLINED'}
-                    </span>
-                    <span>{c.title}</span>
-                    <span className="font-mono text-[var(--text-secondary)]">by {c.contributorName}</span>
-                    {c.qmNote && <span className="text-[var(--text-secondary)]">• {c.qmNote}</span>}
+                  <div key={c.id} className="p-3 rounded-xl border-[2px] border-[var(--ink)] bg-[var(--paper)] text-xs font-semibold text-[var(--ink)] space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <span className={`text-[10px] font-black px-2 py-0.5 rounded-full border border-[var(--ink)] ${c.status === 'approved' ? 'bg-[var(--teal)] text-[#1b1712]' : 'bg-[var(--red)] text-white'}`}>
+                        {c.status === 'approved' ? 'APPROVED' : 'DECLINED'}
+                      </span>
+                      <span className="font-extrabold">{c.title}</span>
+                      <span className="font-mono text-[11px] text-[var(--text-secondary)]">by {c.contributorName}</span>
+                    </div>
+                    {c.qmNote && <p className="text-[var(--text-secondary)] leading-relaxed break-words">{c.qmNote}</p>}
                   </div>
                 ))}
               </div>
