@@ -42,9 +42,10 @@ export function Header({
 
   return (
     <header className="border-b-[2.5px] border-[var(--ink)] pb-5 sm:pb-6 mb-6 sm:mb-8 w-full">
-      <div className="flex flex-col lg:flex-row items-center justify-between gap-4 lg:gap-6 w-full">
+      {/* Wraps by itself: when the buttons no longer fit beside the title, they move to their own row. */}
+      <div className="flex flex-wrap items-center justify-center lg:justify-between gap-x-6 gap-y-4 w-full">
         {/* Brand Group with Fluid Typography & Flexible Logo */}
-        <div className="flex items-center gap-3 sm:gap-4 text-center sm:text-left justify-center sm:justify-start min-w-0">
+        <div className="flex items-center gap-3 sm:gap-4 text-center sm:text-left justify-center sm:justify-start min-w-0 max-w-full">
           <div className="relative w-[clamp(44px,5vw,58px)] h-[clamp(44px,5vw,58px)] rounded-full border-[2.5px] border-[var(--ink)] bg-white overflow-hidden shadow-[3px_3px_0_var(--ink)] shrink-0 transition-transform">
             <Image
               src="/logo.png"
@@ -71,7 +72,7 @@ export function Header({
         </div>
 
         {/* Action Controls - Fluid & Flexible Wrap */}
-        <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap justify-center lg:justify-end shrink-0">
+        <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap justify-center max-w-full">
           {/* Quiz / Leaderboard Tab Switcher */}
           <div className="inline-flex p-1 rounded-full border-[2px] border-[var(--ink)] bg-[var(--bg-secondary)] shadow-[2px_2px_0_var(--ink)]">
             <button
